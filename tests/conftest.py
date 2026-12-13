@@ -6,10 +6,10 @@ the BasicService gRPC implementation. It includes utilities for mocking
 gRPC contexts and handling async test scenarios.
 """
 
-import pytest
 import asyncio
 from unittest.mock import AsyncMock
-import grpc
+
+import pytest
 from grpc import aio as grpc_aio
 
 
