@@ -104,6 +104,21 @@ if __name__ == "__main__":
 
 ## 🌐 Using grpcurl (Command Line)
 
+!!! tip "mise shortcuts"
+    With the server running (`mise run dev`), the most common calls are available as tasks:
+
+    ```bash
+    mise run grpc:list
+    mise run grpc:describe basic.v1.BasicService
+    mise run grpc:health
+    mise run grpc:hello "World"
+    mise run grpc:talk "Hello Eliza!" "I feel tired" "bye"
+    mise run grpc:background 3
+    ```
+
+    These verify the server certificate against the mkcert CA instead of using `-insecure`.
+    See [Tooling with mise](mise.md#grpcurl-helpers).
+
 ### Basic Service Discovery
 
 ```bash

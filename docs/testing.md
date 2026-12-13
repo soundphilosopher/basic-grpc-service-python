@@ -34,6 +34,15 @@ This project includes a comprehensive test suite with over **80 test cases** cov
 ./scripts/run_tests.sh --verbose
 ```
 
+### Using mise
+
+```bash
+mise run test       # unit tests
+mise run test:cov   # unit tests with coverage report
+mise run e2e        # end-to-end tests against a real server
+mise run ci         # lint + unit tests + e2e
+```
+
 ### Fast Development Testing
 
 ```bash
@@ -46,6 +55,23 @@ python -m pytest tests/test_eliza.py -v
 # Run specific test method
 python -m pytest tests/test_basic_service.py::TestHelloMethod::test_hello_basic_greeting -v
 ```
+
+## 🌐 End-to-End Tests
+
+The unit tests call the service implementation directly. `mise run e2e`
+([`scripts/e2e.sh`](https://github.com/soundphilosopher/basic-grpc-service-python/blob/main/scripts/e2e.sh))
+goes the whole way: it starts the real server, calls every RPC over verified TLS with grpcurl,
+checks the responses with jq, and stops the server again.
+
+| Area | What's Checked |
+|------|----------------|
+| Reflection | `basic.v1.BasicService` is listed with `Hello`, `Talk` and `Background` |
+| Health | `basic.v1.BasicService` reports `SERVING` |
+| Hello | CloudEvent `specVersion`, `source`, `type`, `id`, `time` attribute and the greeting inside it |
+| Talk | 3 messages produce 3 non-empty Eliza answers |
+| Background | 3 workers produce 5 events, ending in `STATE_COMPLETE` with 3 responses |
+
+See [The End-to-End Test](mise.md#the-end-to-end-test) for details.
 
 ## 🔧 Test Runner Features
 
@@ -327,6 +353,7 @@ Tests should pass before merging:
 
 ```bash
 # Pre-commit testing checklist
+mise run ci                        # Lint, unit and e2e tests pass ✅
 ./scripts/run_tests.sh --coverage  # All tests pass ✅
 # Coverage above 90% ✅
 # No flaky tests ✅

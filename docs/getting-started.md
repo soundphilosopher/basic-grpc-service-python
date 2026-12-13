@@ -2,6 +2,34 @@
 
 Get up and running with the Basic gRPC Service in just a few minutes!
 
+## ⚡ Quick Start with mise (Recommended)
+
+The fastest way to get going is [mise](https://mise.jdx.dev/). It installs Python, uv, buf,
+grpcurl, mkcert and jq at the versions the project pins, and wraps every step below in a task:
+
+```bash
+mise trust          # allow this project's mise.toml
+mise install        # install all tools
+mise run certs:ca   # one-time: trust the mkcert root CA (may ask for sudo)
+mise run setup      # install dependencies + generate TLS certs
+mise run dev        # start the server
+```
+
+Then, in a second terminal:
+
+```bash
+mise run grpc:hello "World"   # call the server
+mise run test                 # unit tests
+mise run e2e                  # end-to-end tests (starts and stops its own server)
+```
+
+mise also activates `.venv` and sets `PYTHONPATH`, so you can skip the manual steps below.
+See **[Tooling with mise](mise.md)** for every task.
+
+## 🧰 Manual Setup
+
+Prefer to install things yourself? Here's what mise does for you.
+
 ## 📋 Prerequisites
 
 Before we begin, make sure you have:
@@ -113,6 +141,10 @@ Our test suite covers:
 
 ## 🎮 Testing the Service
 
+!!! tip "Shortcut"
+    With mise, `mise run grpc:hello`, `grpc:talk`, `grpc:background` and `grpc:health` run the
+    calls below for you, with the certificate verified against the mkcert CA.
+
 ### Using grpcurl
 
 [grpcurl](https://github.com/fullstorydev/grpcurl) is the best way to test gRPC services:
@@ -201,6 +233,9 @@ python -m pip install -e ".[dev]" --force-reinstall
 #### Certificate Issues
 ```bash
 # If you get TLS certificate errors
+mise run certs:renew
+
+# ...or by hand
 rm certs/local.*
 mkcert -cert-file ./certs/local.crt -key-file ./certs/local.key localhost 127.0.0.1
 ```

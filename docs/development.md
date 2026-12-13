@@ -6,12 +6,27 @@ Welcome to the development guide! Here's everything you need to know about contr
 
 ### Prerequisites
 
+- **[mise](https://mise.jdx.dev/)** (recommended), which installs everything else on this list
 - **Python 3.10+**
 - **buf CLI** (optional, for protobuf management)
 - **mkcert** for local TLS certificates
 - **grpcurl** for testing
 
-### Environment Setup
+### Environment Setup with mise
+
+```bash
+# Clone the repository
+git clone <your-repo-url>
+cd basic-grpc-service-python
+
+mise trust && mise install   # tools
+mise run setup               # dependencies + TLS certs
+```
+
+That's it: mise activates `.venv` and sets `PYTHONPATH` whenever you're in the project directory.
+See **[Tooling with mise](mise.md)** for all tasks.
+
+### Manual Environment Setup
 
 ```bash
 # Clone the repository
@@ -112,10 +127,21 @@ This project uses [Buf](https://buf.build/) for protobuf management and code gen
 
 ### Regenerating Python Code
 
+Before generating, check your proto changes:
+
+```bash
+mise run proto:lint       # buf lint
+mise run proto:format     # buf format -w
+mise run proto:breaking   # breaking changes compared to main
+```
+
 When you modify `.proto` files, regenerate the Python code:
 
 ```bash
-# Using buf (recommended)
+# Using mise (recommended; puts the local protoc-gen-init_python plugin on PATH)
+mise run proto:generate
+
+# Using buf directly
 buf generate
 
 # Or using protoc directly (if you don't have buf)
@@ -299,22 +325,24 @@ python -m pytest --collect-only
 
 ### Pre-deployment Checklist
 
+The quickest way to check items 1, 4 and 5 is `mise run ci` (lint, unit tests and e2e).
+
 ```bash
 # 1. All tests must pass
-./scripts/run_tests.sh --coverage
+mise run test:cov          # or: ./scripts/run_tests.sh --coverage
 
 # 2. Coverage should be above 90%
 # (Check the coverage report output)
 
 # 3. Documentation should build successfully
-mkdocs build
+mise run docs:build        # mkdocs build --strict
 
-# 4. Manual testing should work
-python server.py
-# Test with grpcurl...
+# 4. End-to-end tests should pass
+mise run e2e
 
-# 5. No linting errors
-# (Add your preferred linter here)
+# 5. No linting or type errors
+mise run lint              # buf lint + ruff
+mise run typecheck         # pyright
 ```
 
 ### Building for Production
@@ -381,14 +409,14 @@ mkdocs gh-deploy
 ```bash
 # 1. Make code changes
 # 2. Run tests quickly
-./scripts/run_tests.sh --fast
+mise run test
 
-# 3. For major changes, run full test suite
-./scripts/run_tests.sh --coverage
+# 3. For major changes, run the full pipeline
+mise run ci
 
 # 4. Test manually if needed
-python server.py
-grpcurl -insecure -d '{"message": "test"}' 127.0.0.1:8443 basic.v1.BasicService/Hello
+mise run dev                   # terminal 1
+mise run grpc:hello "test"     # terminal 2
 ```
 
 ### IDE Setup Tips
