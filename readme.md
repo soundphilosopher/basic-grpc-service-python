@@ -30,21 +30,87 @@ This project uses some seriously cool technology:
 | Technology | Purpose | Why It's Awesome |
 |------------|---------|------------------|
 | **[ConnectRPC](https://connectrpc.com/)** | gRPC Framework | Modern, type-safe, and works everywhere |
+| **[mise](https://mise.jdx.dev/)** | Tools & Tasks | One file pins every tool and runs every workflow |
+| **[uv](https://docs.astral.sh/uv/)** | Python Packaging | Blazing-fast installs with a lockfile |
 | **[Buf](https://buf.build/)** | Protobuf Management | No more protoc headaches! |
 | **[MkDocs](https://mkdocs.org/)** | Documentation | Beautiful docs with GitHub Pages |
 | **[mkcert](https://github.com/FiloSottile/mkcert)** | Local TLS Certs | Trusted certificates in seconds |
+| **[grpcurl](https://github.com/fullstorydev/grpcurl)** | gRPC CLI Client | curl, but for gRPC |
 | **[protoc-gen-init_python](https://pypi.org/project/protobuf-init/)** | Python Package Structure | Automatically creates `__init__.py` files |
 | **[CloudEvents](https://cloudevents.io/)** | Event Standardization | Industry standard for event data |
 
 ## 🚦 Quick Start
 
-### Prerequisites
+### ⚡ The Fast Way: mise
+
+The project ships a [`mise.toml`](mise.toml) that pins every tool (Python, uv, buf,
+grpcurl, mkcert, jq) and wraps every workflow in a task. With
+[mise installed](https://mise.jdx.dev/getting-started.html), that's all you need:
+
+```bash
+mise trust          # allow this project's mise.toml
+mise install        # install python, uv, buf, grpcurl, mkcert, jq
+mise run certs:ca   # one-time: trust the mkcert root CA (may ask for sudo)
+mise run setup      # uv sync + generate TLS certs into certs/
+mise run dev        # start the server on https://127.0.0.1:8443
+```
+
+In a second terminal, poke the running server:
+
+```bash
+mise run grpc:hello "World"            # unary RPC
+mise run grpc:talk "Hello" "I am sad"  # bidirectional streaming (one message per arg)
+mise run grpc:background 5             # server streaming with 5 workers
+```
+
+Or let the end-to-end test start the server, check every RPC, and shut it down again:
+
+```bash
+mise run e2e
+```
+
+mise also activates `.venv` and sets `PYTHONPATH`, so plain `python`, `pytest`
+and `buf generate` work in the project directory without extra setup.
+
+#### 📋 mise Task Reference
+
+Run `mise tasks` for the full list. Highlights:
+
+| Task | What It Does |
+|------|--------------|
+| `setup` | Install dependencies (`uv sync --all-extras`) and create TLS certs |
+| `install` | Install Python dependencies with uv |
+| `certs` / `certs:renew` | Create TLS certs if missing / recreate them |
+| `certs:ca` | Install the mkcert root CA into your trust stores |
+| `dev` (alias `run`, `serve`) | Start the gRPC server |
+| `test` / `test:cov` | Unit tests with pytest / with HTML coverage report |
+| `e2e` | Start the server, test every RPC via grpcurl, stop the server |
+| `lint` / `typecheck` | buf lint + ruff / pyright |
+| `ci` | `lint` + `test` + `e2e` – run this before opening a PR |
+| `proto:lint` / `proto:format` | Lint / format the `.proto` files |
+| `proto:generate` | Regenerate the Python SDK in `sdk/` |
+| `proto:breaking` | Check protos for breaking changes against `main` |
+| `grpc:list` / `grpc:describe [symbol]` | Inspect the running server via reflection |
+| `grpc:health` | Health check for `basic.v1.BasicService` |
+| `grpc:hello` / `grpc:talk` / `grpc:background` | Call each RPC on the running server |
+| `docs:serve` / `docs:build` | Serve / build the MkDocs site |
+
+> 💡 The `grpc:*` tasks and `e2e` verify TLS against the mkcert root CA
+> (`-cacert "$(mkcert -CAROOT)/rootCA.pem"`) instead of using `-insecure`,
+> so a broken certificate setup fails loudly.
+
+### 🧰 The Manual Way
+
+Prefer to set things up yourself? Here's what mise does for you under the hood.
+
+#### Prerequisites
 
 - **Python 3.10+** (because we're living in the future! 🚀)
 - **mkcert** for generating local certificates
 - **buf CLI** (optional, for proto management)
+- **grpcurl** (optional, for poking the server from the CLI)
 
-### 1. 🔧 Generate Local Certificates
+#### 1. 🔧 Generate Local Certificates
 
 First, let's get some shiny certificates:
 
@@ -61,7 +127,7 @@ mkcert -install
 mkcert -cert-file ./certs/local.crt -key-file ./certs/local.key localhost 127.0.0.1 0.0.0.0 ::1
 ```
 
-### 2. 📦 Install Dependencies
+#### 2. 📦 Install Dependencies
 
 ```bash
 # Install the project in development mode
@@ -74,7 +140,7 @@ python -m pip install -e ".[dev]"
 python -m pip install -e ".[docs]"
 ```
 
-### 3. 🎬 Start the Server
+#### 3. 🎬 Start the Server
 
 ```bash
 python server.py
@@ -85,7 +151,7 @@ You should see something like:
 {"level": "INFO", "message": "gRPC server listening on https://127.0.0.1:8443 (HTTP/2)", "time": "2024-01-01T12:00:00.000Z"}
 ```
 
-### 4. 🧪 Run Tests (Optional)
+#### 4. 🧪 Run Tests (Optional)
 
 Verify everything is working with our comprehensive test suite:
 
@@ -349,7 +415,10 @@ async def test_grpc_method():
 Tests run automatically in CI/CD pipelines. To ensure your changes pass:
 
 ```bash
-# Before committing, run the full test suite
+# Before committing, run lint, unit tests and e2e in one go
+mise run ci
+
+# Or the full test suite with coverage
 ./scripts/run_tests.sh --coverage
 
 # Fix any failing tests
@@ -383,6 +452,7 @@ basic-grpc-service-python/
 │   ├── examples.md              # Code examples and usage
 │   └── development.md           # Development and contributing guide
 ├── 📁 scripts/                  # 🆕 Automation scripts
+│   ├── e2e.sh                   # 🧪 grpcurl end-to-end tests (mise run e2e)
 │   ├── setup_docs.sh            # Build and serve docs locally
 │   ├── deploy_pages.sh          # Deploy docs to GitHub Pages
 │   ├── run_tests.sh             # 🧪 Comprehensive test runner
@@ -392,7 +462,9 @@ basic-grpc-service-python/
 │   └── local.key               # Private key
 ├── 📁 site/                     # 🆕 Built documentation (auto-generated)
 ├── 🐍 server.py                 # Main server implementation
+├── 🧰 mise.toml                 # Tool versions + task runner
 ├── 📋 pyproject.toml            # Python project configuration
+├── 🔒 uv.lock                   # Locked Python dependencies
 ├── 📚 mkdocs.yml                # 🆕 MkDocs configuration
 ├── 🛡️ buf.yaml                  # Buf configuration
 ├── ⚙️ buf.gen.yaml              # Code generation config
@@ -467,8 +539,10 @@ python scripts/gen_ref_pages.py
 If you modify the `.proto` files, regenerate the Python code:
 
 ```bash
-buf generate
+mise run proto:generate   # or plain: buf generate
 ```
+
+Run `mise run proto:lint` and `mise run proto:breaking` to catch problems early.
 
 ### Code Generation Features
 
@@ -514,7 +588,10 @@ grpcurl -insecure -d '{"service":"basic.v1.BasicService"}' 127.0.0.1:8443 grpc.h
 ### Certificate Issues
 If you get certificate errors:
 ```bash
-# Recreate certificates
+# Recreate certificates with mise
+mise run certs:renew
+
+# ...or by hand
 rm certs/local.*
 mkcert -cert-file ./certs/local.crt -key-file ./certs/local.key localhost 127.0.0.1
 ```
