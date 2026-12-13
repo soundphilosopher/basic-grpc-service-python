@@ -49,3 +49,16 @@ python_classes = ["Test*"]
 python_functions = ["test_*"]
 addopts = "-v --tb=short"
 minversion = "6.0"
+
+[tool.ruff]
+exclude = [
+    ".zed",
+    ".git",
+    ".venv",
+    ".ruff_cache",
+    ".pytest_cache",
+    "sdk",
+    "docs",
+    "certs",
+    "proto",
+]
