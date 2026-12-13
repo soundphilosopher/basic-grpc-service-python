@@ -16,19 +16,22 @@ Author: The gRPC Service Squad 🦸‍♀️🦸‍♂️
 
 import asyncio
 import datetime as dt
-import uuid
-import grpc
 import logging
 import random
+import uuid
 
-from google.protobuf.timestamp import Timestamp
-from google.protobuf.any import Any
-from utils import Eliza, Some
+import grpc
 
 # Generated modules (paths may differ based on your buf out dir)
-from basic.v1 import basic_pb2_grpc, basic_pb2
 from basic.service.v1 import service_pb2
+from basic.v1 import basic_pb2_grpc
 from cloudevents.v1.cloudevents_pb2 import CloudEvent
+from google.protobuf.any import Any
+from google.protobuf.timestamp import Timestamp
+
+from utils import Eliza, Some
+
+logger = logging.getLogger(__name__)
 
 
 class BasicServiceImpl(basic_pb2_grpc.BasicServiceServicer):
@@ -142,7 +145,7 @@ class BasicServiceImpl(basic_pb2_grpc.BasicServiceServicer):
             eliza_reply = eliza.reply(message_request.message)
 
             # Log the conversation for debugging (and entertainment)
-            logging.debug("Talk in=%r -> out=%r goodbye=%s",
+            logger.debug("Talk in=%r -> out=%r goodbye=%s",
                          message_request.message, eliza_reply.text, eliza_reply.goodbye)
 
             # Stream back the response
@@ -240,7 +243,7 @@ class BasicServiceImpl(basic_pb2_grpc.BasicServiceServicer):
 
             except Exception as error:
                 # Even workers have bad days - log and queue the error
-                logging.exception("Background worker %s failed", worker_id)
+                logger.exception("Background worker %s failed", worker_id)
                 await result_queue.put(error)
 
         # Launch all our hardworking background processes
@@ -306,7 +309,7 @@ class BasicServiceImpl(basic_pb2_grpc.BasicServiceServicer):
 
         except asyncio.CancelledError:
             # Client said "never mind" - clean up our workers
-            logging.info("Background operation cancelled by client")
+            logger.info("Background operation cancelled by client")
             for task in worker_tasks:
                 task.cancel()
             raise
@@ -315,7 +318,7 @@ class BasicServiceImpl(basic_pb2_grpc.BasicServiceServicer):
             # Network or transport issues - abort everything
             for task in worker_tasks:
                 task.cancel()
-            logging.warning("Background stream aborted: %s (%s)",
+            logger.warning("Background stream aborted: %s (%s)",
                           rpc_error.code(), rpc_error.details())
             raise
 
@@ -323,5 +326,5 @@ class BasicServiceImpl(basic_pb2_grpc.BasicServiceServicer):
             # Any other unexpected error - cancel tasks and re-raise
             for task in worker_tasks:
                 task.cancel()
-            logging.exception("Background stream encountered unexpected error")
+            logger.exception("Background stream encountered unexpected error")
             raise

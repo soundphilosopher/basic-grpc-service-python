@@ -19,18 +19,15 @@ utility functions to get the job done! 🔧
 Author: The Utility Squad 🦸‍♀️🦸‍♂️
 """
 
-import random
-import uuid
-import time as _time
 import datetime as dt
+import random
+import time as _time
+import uuid
 
-from dataclasses import dataclass
-from typing import List, Tuple, Optional, Pattern
-
+from basic.service.v1 import service_pb2
+from cloudevents.v1.cloudevents_pb2 import CloudEvent
 from google.protobuf.any import Any
 from google.protobuf.timestamp import Timestamp
-from cloudevents.v1.cloudevents_pb2 import CloudEvent
-from basic.service.v1 import service_pb2
 
 
 class Some:
@@ -49,7 +46,7 @@ class Some:
     friend who always knows how to format timestamps correctly. 👯‍♀️
     """
 
-    def build_background_response(self, *, state: service_pb2.State, started_at: dt.datetime, completed_at: Optional[dt.datetime], responses: List[service_pb2.SomeServiceResponse]) -> service_pb2.BackgroundResponse:
+    def build_background_response(self, *, state: service_pb2.State, started_at: dt.datetime, completed_at: dt.datetime | None, responses: list[service_pb2.SomeServiceResponse]) -> service_pb2.BackgroundResponse:
         """
         🏗️ Construct a beautifully wrapped CloudEvent response for background operations.
 
@@ -178,7 +175,7 @@ class Some:
             ),
         )
 
-    def _to_ts(self, when: dt.datetime|int|float) -> Timestamp:
+    def _to_ts(self, when: dt.datetime | float) -> Timestamp:
         """
         ⏰ The time wizard - convert any time format to protobuf Timestamp!
 

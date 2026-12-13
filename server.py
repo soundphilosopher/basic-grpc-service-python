@@ -25,18 +25,34 @@ Author: The gRPC Wizards ✨
 """
 
 import asyncio
-import signal
-import grpc
 import logging
-
+import signal
 from concurrent import futures
-from grpc_reflection.v1alpha import reflection
-from grpc_health.v1 import health_pb2_grpc, health, health_pb2
-from pythonjsonlogger.json import JsonFormatter
-from services import BasicServiceImpl
+
+import grpc
 
 # Generated modules (paths may differ based on your buf out dir)
-from basic.v1 import basic_pb2_grpc, basic_pb2
+from basic.v1 import basic_pb2, basic_pb2_grpc
+from grpc_health.v1 import health, health_pb2, health_pb2_grpc
+from grpc_reflection.v1alpha import reflection
+from pythonjsonlogger.json import JsonFormatter
+
+from services import BasicServiceImpl
+
+logger = logging.getLogger(__name__)
+
+
+def _load_tls_files() -> tuple[bytes, bytes]:
+    """Read the TLS certificate and private key from certs/.
+
+    Returns:
+        tuple[bytes, bytes]: (certificate chain, private key) as raw PEM bytes.
+    """
+    with open("certs/local.crt", "rb") as f:
+        cert = f.read()
+    with open("certs/local.key", "rb") as f:
+        key = f.read()
+    return cert, key
 
 
 async def serve() -> None:
@@ -67,10 +83,8 @@ async def serve() -> None:
     """
     # Load TLS credentials like a boss 🔐
     # (Because plain HTTP is so 1990s)
-    with open("certs/local.crt", "rb") as f:
-        cert = f.read()
-    with open("certs/local.key", "rb") as f:
-        key = f.read()
+    # (read off the event loop so we don't block it with file I/O)
+    cert, key = await asyncio.to_thread(_load_tls_files)
 
     server_creds = grpc.ssl_server_credentials(
         private_key_certificate_chain_pairs=[(key, cert)],
@@ -112,7 +126,7 @@ async def serve() -> None:
 
     # 🚀 Launch sequence initiated!
     await server.start()
-    logging.info("gRPC server listening on https://127.0.0.1:8443 (HTTP/2)")
+    logger.info("gRPC server listening on https://127.0.0.1:8443 (HTTP/2)")
 
     # ---- Graceful shutdown orchestration ----
     # (Because good servers know how to make a graceful exit)
@@ -142,12 +156,12 @@ async def serve() -> None:
     # Wait for the stop signal like a patient butler
     await stop_event.wait()
 
-    logging.info("Shutting down gracefully... (waiting up to 10s for in-flight RPCs)")
+    logger.info("Shutting down gracefully... (waiting up to 10s for in-flight RPCs)")
 
     # Grace period: Stop accepting new requests, allow existing ones to complete
     # (10 seconds should be enough for most polite RPCs to finish their business)
     await server.stop(grace=10.0)
-    logging.info("Shutdown complete. Thanks for using our service! 👋")
+    logger.info("Shutdown complete. Thanks for using our service! 👋")
 
 
 if __name__ == "__main__":

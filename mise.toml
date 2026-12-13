@@ -1,0 +1,199 @@
+#:schema https://mise.jdx.dev/schema/mise.json
+#
+# mise config for basic-grpc-service-python
+#
+#   mise install        -> install all tools below
+#   mise run setup      -> deps + TLS certs (first-time setup)
+#   mise run dev        -> start the gRPC server
+#   mise run test       -> unit tests (pytest)
+#   mise run e2e        -> start server, exercise every RPC with grpcurl, stop server
+#   mise tasks          -> list everything
+
+min_version = "2025.1.0"
+
+[tools]
+python = "3.14"
+uv = "latest"
+buf = "latest"
+grpcurl = "latest"
+mkcert = "latest"
+jq = "latest"
+
+[env]
+# Create/activate the project venv (uv sync fills it). Activating it also puts
+# .venv/bin on PATH, which `buf generate` needs for the local protoc-gen-init_python plugin.
+_.python.venv = { path = ".venv", create = true }
+# Make uv use the mise-managed interpreter / venv instead of downloading its own
+UV_PYTHON_DOWNLOADS = "never"
+UV_PROJECT_ENVIRONMENT = "{{config_root}}/.venv"
+# Generated code lives in ./sdk (imports like `from basic.v1 import ...`)
+PYTHONPATH = "{{config_root}}:{{config_root}}/sdk"
+
+# Server / client settings used by the grpc:* and e2e tasks
+GRPC_ADDR = "127.0.0.1:8443"
+TLS_CERT = "{{config_root}}/certs/local.crt"
+TLS_KEY = "{{config_root}}/certs/local.key"
+
+# ---------------------------------------------------------------------------
+# Setup
+# ---------------------------------------------------------------------------
+
+[tasks.setup]
+description = "First-time setup: install Python deps and create TLS certs"
+depends = ["install", "certs"]
+
+[tasks.install]
+description = "Install Python dependencies (incl. dev + docs extras) with uv"
+run = "uv sync --all-extras"
+sources = ["pyproject.toml", "uv.lock"]
+outputs = [".venv/pyvenv.cfg"]
+
+[tasks."certs:ca"]
+description = "Install the mkcert root CA into the system/browser trust stores (may ask for sudo)"
+run = "mkcert -install"
+
+[tasks.certs]
+description = "Generate local TLS certs for localhost/127.0.0.1 with mkcert (skips if present)"
+run = '''
+if [ -f "$TLS_CERT" ] && [ -f "$TLS_KEY" ]; then
+  echo "certs already exist (mise run certs:renew to recreate)"; exit 0
+fi
+mkdir -p certs
+mkcert -cert-file "$TLS_CERT" -key-file "$TLS_KEY" localhost 127.0.0.1 ::1
+'''
+
+[tasks."certs:renew"]
+description = "Delete and recreate the local TLS certs"
+run = ['rm -f "$TLS_CERT" "$TLS_KEY"', { task = "certs" }]
+
+[tasks.clean]
+description = "Remove caches and build output"
+run = "rm -rf .pytest_cache .ruff_cache htmlcov site .coverage && find . -name __pycache__ -type d -prune -not -path './.venv/*' -exec rm -rf {} +"
+
+# ---------------------------------------------------------------------------
+# Protobuf (buf)
+# ---------------------------------------------------------------------------
+
+[tasks."proto:lint"]
+description = "Lint .proto files"
+run = "buf lint"
+
+[tasks."proto:format"]
+description = "Format .proto files in place"
+run = "buf format -w"
+
+[tasks."proto:breaking"]
+description = "Check for breaking changes against main"
+run = "buf breaking --against '.git#branch=main'"
+
+[tasks."proto:generate"]
+description = "Generate Python SDK from protos into ./sdk"
+depends = ["install"]
+run = "buf generate"
+sources = ["proto/**/*.proto", "buf.yaml", "buf.gen.yaml"]
+outputs = ["sdk/**/*_pb2.py"]
+
+# ---------------------------------------------------------------------------
+# Run
+# ---------------------------------------------------------------------------
+
+[tasks.dev]
+description = "Run the gRPC server (TLS on $GRPC_ADDR)"
+alias = ["run", "serve"]
+depends = ["install", "certs"]
+run = "python server.py"
+
+# ---------------------------------------------------------------------------
+# Quality / tests
+# ---------------------------------------------------------------------------
+
+[tasks.lint]
+description = "Lint protos (buf) and Python (ruff)"
+depends = ["proto:lint"]
+run = "uvx ruff check ."
+
+[tasks.typecheck]
+description = "Type-check with pyright"
+depends = ["install"]
+run = "pyright services utils server.py"
+
+[tasks.test]
+description = "Run unit tests (pytest)"
+depends = ["install"]
+run = "pytest --asyncio-mode=auto"
+
+[tasks."test:cov"]
+description = "Run unit tests with coverage (HTML report in htmlcov/)"
+depends = ["install"]
+run = "uv run --with pytest-cov pytest --asyncio-mode=auto --cov=services --cov=utils --cov-report=term-missing --cov-report=html"
+
+[tasks.e2e]
+description = "End-to-end: start server, call every RPC via grpcurl, assert results, stop server"
+depends = ["install", "certs"]
+run = "bash scripts/e2e.sh"
+
+[tasks.ci]
+description = "Everything CI would run"
+depends = ["lint", "test", "e2e"]
+
+# ---------------------------------------------------------------------------
+# grpcurl helpers (server must be running: `mise run dev`)
+# TLS is verified against the mkcert root CA instead of using -insecure.
+# ---------------------------------------------------------------------------
+
+[tasks."grpc:list"]
+description = "List services via reflection"
+run = 'grpcurl -cacert "$(mkcert -CAROOT)/rootCA.pem" "$GRPC_ADDR" list'
+
+[tasks."grpc:describe"]
+description = "Describe a service/method/message (default: basic.v1.BasicService)"
+usage = 'arg "[symbol]" default="basic.v1.BasicService"'
+run = 'grpcurl -cacert "$(mkcert -CAROOT)/rootCA.pem" "$GRPC_ADDR" describe "${usage_symbol}"'
+
+[tasks."grpc:health"]
+description = "Health check for basic.v1.BasicService"
+run = '''
+grpcurl -cacert "$(mkcert -CAROOT)/rootCA.pem" \
+  -d '{"service": "basic.v1.BasicService"}' \
+  "$GRPC_ADDR" grpc.health.v1.Health/Check
+'''
+
+[tasks."grpc:hello"]
+description = "Unary: Hello (returns a CloudEvent)"
+usage = 'arg "[message]" default="World"'
+run = '''
+jq -nc --arg m "${usage_message}" '{message: $m}' \
+  | grpcurl -cacert "$(mkcert -CAROOT)/rootCA.pem" -d @ "$GRPC_ADDR" basic.v1.BasicService/Hello
+'''
+
+[tasks."grpc:talk"]
+description = "Bidi stream: Talk to Eliza (each argument is one message)"
+usage = 'arg "[messages]" var=#true default="Hello Eliza" help="one or more messages"'
+run = '''
+eval "set -- ${usage_messages}"
+for m in "$@"; do jq -nc --arg m "$m" '{message: $m}'; done \
+  | grpcurl -cacert "$(mkcert -CAROOT)/rootCA.pem" -d @ "$GRPC_ADDR" basic.v1.BasicService/Talk
+'''
+
+[tasks."grpc:background"]
+description = "Server stream: Background with N parallel workers"
+usage = 'arg "[processes]" default="3"'
+run = '''
+grpcurl -cacert "$(mkcert -CAROOT)/rootCA.pem" \
+  -d "{\"processes\": ${usage_processes}}" \
+  "$GRPC_ADDR" basic.v1.BasicService/Background
+'''
+
+# ---------------------------------------------------------------------------
+# Docs (mkdocs)
+# ---------------------------------------------------------------------------
+
+[tasks."docs:serve"]
+description = "Serve the docs locally with live reload"
+depends = ["install"]
+run = "mkdocs serve"
+
+[tasks."docs:build"]
+description = "Build the static docs site into ./site"
+depends = ["install"]
+run = "mkdocs build --strict"

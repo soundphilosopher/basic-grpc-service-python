@@ -6,7 +6,7 @@ and maintains her therapeutic composure under all conditions.
 """
 
 import pytest
-import re
+
 from utils.eliza import Eliza, Reply
 
 
@@ -303,7 +303,7 @@ class TestConversationFlow:
         eliza = Eliza()
 
         # Eliza shouldn't remember previous exchanges
-        reply1 = eliza.reply("My name is Alice")
+        _ = eliza.reply("My name is Alice")
         reply2 = eliza.reply("What is my name?")
 
         # Should not reference Alice

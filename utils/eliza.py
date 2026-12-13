@@ -20,8 +20,8 @@ Features:
 Author: The AI Therapy Department 🛋️
 """
 
-import re
 import random
+import re
 from dataclasses import dataclass
 
 

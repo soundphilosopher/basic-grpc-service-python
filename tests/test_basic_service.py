@@ -18,26 +18,20 @@ Test Categories:
 - CloudEvent validation and structure
 """
 
-import pytest
 import asyncio
-import uuid
 import datetime as dt
-from unittest.mock import AsyncMock, MagicMock, patch
-from typing import List, AsyncIterator
+import uuid
+from unittest.mock import AsyncMock, patch
 
-import grpc
-from grpc import aio as grpc_aio
-from google.protobuf.any import Any
-from google.protobuf.timestamp import Timestamp
-
-# Import our service and dependencies
-from services.basic_service import BasicServiceImpl
-from utils.eliza import Eliza, Reply
-from utils.some import Some
+import pytest
 
 # Import protobuf messages
 from basic.service.v1 import service_pb2
-from cloudevents.v1.cloudevents_pb2 import CloudEvent
+from grpc import aio as grpc_aio
+
+# Import our service and dependencies
+from services.basic_service import BasicServiceImpl
+from utils.eliza import Eliza
 
 
 class TestHelloMethod:
@@ -161,7 +155,7 @@ class TestHelloMethod:
 class MockTalkRequestIterator:
     """Helper class to mock async iterator for Talk method testing."""
 
-    def __init__(self, messages: List[str]):
+    def __init__(self, messages: list[str]):
         self.messages = [service_pb2.TalkRequest(message=msg) for msg in messages]
         self.index = 0
 
@@ -273,7 +267,7 @@ class TestTalkMethod:
 
             # Create Eliza directly to compare
             eliza = Eliza()
-            expected_reply = eliza.reply(message)
+            _ = eliza.reply(message)
 
             # The response should be similar to direct Eliza usage
             assert isinstance(response.answer, str)
@@ -282,7 +276,7 @@ class TestTalkMethod:
     @pytest.mark.asyncio
     async def test_talk_with_logging(self):
         """Test that Talk method logs conversations properly."""
-        with patch('services.basic_service.logging') as mock_logging:
+        with patch('services.basic_service.logger') as mock_logger:
             service = BasicServiceImpl()
             context = AsyncMock(spec=grpc_aio.ServicerContext)
 
@@ -294,8 +288,8 @@ class TestTalkMethod:
                 responses.append(response)
 
             # Should have logged the conversation
-            mock_logging.debug.assert_called()
-            call_args = mock_logging.debug.call_args[0]
+            mock_logger.debug.assert_called()
+            call_args = mock_logger.debug.call_args[0]
             assert "Talk in=" in call_args[0]
 
 
