@@ -19,6 +19,7 @@ import datetime as dt
 import logging
 import random
 import uuid
+from collections.abc import AsyncIterator
 
 import grpc
 
@@ -101,10 +102,11 @@ class BasicServiceImpl(basic_pb2_grpc.BasicServiceServicer):
 
         return service_pb2.HelloResponse(cloud_event=cloudevent)
 
-    #     async def Talk(self, request_iterator: AsyncIterator[service_pb2.TalkRequest], context: grpc.aio.ServicerContext) -> AsyncIterator[service_pb2.TalkResponse]:
-
-
-    async def Talk(self, request_iterator, context: grpc.aio.ServicerContext):
+    async def Talk(
+        self,
+        request_iterator: AsyncIterator[service_pb2.TalkRequest],
+        context: grpc.aio.ServicerContext,
+    ) -> AsyncIterator[service_pb2.TalkResponse]:
         """
         🧠 Have a therapeutic chat with our resident AI psychologist!
 
@@ -151,7 +153,11 @@ class BasicServiceImpl(basic_pb2_grpc.BasicServiceServicer):
             # Stream back the response
             yield service_pb2.TalkResponse(answer=eliza_reply.text)
 
-    async def Background(self, request: service_pb2.BackgroundRequest, context: grpc.aio.ServicerContext):
+    async def Background(
+        self,
+        request: service_pb2.BackgroundRequest,
+        context: grpc.aio.ServicerContext,
+    ) -> AsyncIterator[service_pb2.BackgroundResponse]:
         """
         ⚡ The multitasking maestro - run multiple background tasks in parallel!
 
