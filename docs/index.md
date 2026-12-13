@@ -21,7 +21,7 @@ Welcome to the **Basic gRPC Service** documentation! This is a modern Python gRP
 
     One command to install every tool, plus tasks for running, testing and codegen
 
-- :material-api: **[API Reference](reference/)**
+- :material-api: **[API Reference](reference/index.md)**
 
     Complete documentation of all classes and methods
 
