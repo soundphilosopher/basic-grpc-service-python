@@ -27,8 +27,8 @@ import grpc
 from basic.service.v1 import service_pb2
 from basic.v1 import basic_pb2_grpc
 from cloudevents.v1.cloudevents_pb2 import CloudEvent
-from google.protobuf.any import Any
-from google.protobuf.timestamp import Timestamp
+from google.protobuf.any_pb2 import Any
+from google.protobuf.timestamp_pb2 import Timestamp
 
 from utils import Eliza, Some
 
