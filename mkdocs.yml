@@ -21,6 +21,14 @@ nav:
       - Utilities: reference/utils.some.md
   - Development: development.md
 
+# Report broken internal links and anchors as warnings, so `mkdocs build --strict`
+# (mise run docs:build) fails on them instead of only logging INFO messages.
+validation:
+  omitted_files: warn
+  absolute_links: warn
+  unrecognized_links: warn
+  anchors: warn
+
 theme:
   name: material
   icon:

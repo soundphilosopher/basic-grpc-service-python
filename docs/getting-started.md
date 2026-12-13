@@ -212,9 +212,9 @@ if __name__ == "__main__":
 Now that you have the service running and tested:
 
 - 🧪 **[Testing Guide](testing.md)** - Learn about our comprehensive test suite
-- 📖 **[API Reference](reference/)** - Understand all available methods
-- 💬 **[Talk service](reference/services.basic_service.md#talk)** - Try real-time chat with Eliza
-- 🏃‍♂️ **[Background service](reference/services.basic_service.md#background)** - Test parallel processing
+- 📖 **[API Reference](reference/index.md)** - Understand all available methods
+- 💬 **[Talk service](reference/services.basic_service.md#services.basic_service.BasicServiceImpl.Talk)** - Try real-time chat with Eliza
+- 🏃‍♂️ **[Background service](reference/services.basic_service.md#services.basic_service.BasicServiceImpl.Background)** - Test parallel processing
 - 🧠 **[Eliza chatbot](reference/utils.eliza.md)** - Learn about the AI therapist
 - 🎮 **[Examples](examples.md)** - More advanced usage patterns
 - 🔧 **[Development](development.md)** - Contributing and advanced development
