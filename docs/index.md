@@ -17,6 +17,10 @@ Welcome to the **Basic gRPC Service** documentation! This is a modern Python gRP
 
     Jump right in with installation and setup instructions
 
+- :material-tools: **[Tooling with mise](mise.md)**
+
+    One command to install every tool, plus tasks for running, testing and codegen
+
 - :material-api: **[API Reference](reference/)**
 
     Complete documentation of all classes and methods

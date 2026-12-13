@@ -10,6 +10,7 @@ repo_url: https://github.com/soundphilosopher/basic-grpc-service-python
 nav:
   - Home: index.md
   - Getting Started: getting-started.md
+  - Tooling (mise): mise.md
   - Examples: examples.md
   - Testing: testing.md
   - API Reference:
